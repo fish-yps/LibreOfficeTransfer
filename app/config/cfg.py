@@ -30,6 +30,8 @@ class Config:
         "overwrite": True,
         # 单文件转换超时（秒）
         "timeoutSeconds": 120,
+        # 界面语言："zh" / "en"；空 = 尚未选择（首次启动询问）
+        "lang": "",
     }
 
     def __init__(self, path: Path | None = None) -> None:

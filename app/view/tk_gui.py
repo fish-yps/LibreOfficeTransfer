@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """tkinter 主界面：选择文件 -> 批量转换 -> 输出到原文件所在目录。
 
-毛玻璃：multi_timer 同款 SetWindowCompositionAttribute(Acrylic)。
-纯黑配色，所有框框控件（列表/日志/输入框/进度条/勾选）一律圆角。
+- 毛玻璃：multi_timer 同款 SetWindowCompositionAttribute(Acrylic)
+- 纯黑配色，全圆角控件，界面零彩色
+- 中英文：首次启动询问语言并记住（%APPDATA% 配置），设置里可切换（即时生效）
 """
 from __future__ import annotations
 
@@ -15,21 +16,22 @@ from pathlib import Path
 from tkinter import filedialog, messagebox
 
 from app.config.cfg import cfg
+from app.i18n import tr
 from app.models.pack import FeaturePack
 from app.platform.libreoffice import find_soffice
 from app.platform.windows_effects import enable_glass, system_transparency_enabled
 from features.odt_pack.error_catalog import ConvertError
 
 # ---- 纯黑配色 ----
-BG = "#000000"            # 窗口背景（纯黑，毛玻璃从这透出来）
-SURFACE = "#141414"       # 控件面板（深灰黑）
-SURFACE_LIGHT = "#222222" # 悬停
-FG = "#f0f0f0"            # 主文字
-FG_MUTED = "#9a9a9a"      # 次要文字
+BG = "#000000"
+SURFACE = "#141414"
+SURFACE_LIGHT = "#222222"
+FG = "#f0f0f0"
+FG_MUTED = "#9a9a9a"
 BORDER = "#2a2a2a"
-GLASS_BTN = "#171717"     # 按钮底色
-SEL_BG = "#3a3a3a"        # 列表选中
-BAR_FILL = "#7a7a7a"      # 进度条填充
+GLASS_BTN = "#171717"
+SEL_BG = "#3a3a3a"
+BAR_FILL = "#7a7a7a"
 
 FONT_TITLE = ("Microsoft YaHei UI", 14, "bold")
 FONT_LABEL = ("Microsoft YaHei UI", 9)
@@ -54,11 +56,49 @@ def _round_rect(canvas, x1, y1, x2, y2, r, **kw):
 
 
 # ---------------------------------------------------------------------------
+# 首次启动语言选择框
+# ---------------------------------------------------------------------------
+def choose_language() -> str:
+    """弹出语言选择框（仿 multi_timer），返回 'zh' 或 'en'。"""
+    import queue as _q
+
+    root = tk.Tk()
+    root.title("LibreOfficeTransfer")
+    root.configure(bg=BG)
+    root.resizable(False, False)
+    w, h = 360, 180
+    sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+    root.geometry(f"{w}x{h}+{(sw - w) // 2}+{(sh - h) // 2}")
+
+    result = _q.Queue()
+
+    def pick(lang):
+        result.put(lang)
+        root.destroy()
+
+    tk.Label(root, text="LibreOfficeTransfer", font=FONT_TITLE, bg=BG, fg=FG
+             ).pack(pady=(26, 2))
+    tk.Label(root, text=tr("en", "choose_lang_hint"), font=FONT_LABEL, bg=BG, fg=FG_MUTED
+             ).pack(pady=(0, 14))
+
+    btns = tk.Frame(root, bg=BG)
+    btns.pack()
+    RoundButton(btns, "中文", lambda: pick("zh"), GLASS_BTN, FG, bold=True,
+                width=100, height=34, radius=10).pack(side="left", padx=8)
+    RoundButton(btns, "English", lambda: pick("en"), GLASS_BTN, FG, bold=True,
+                width=100, height=34, radius=10).pack(side="left", padx=8)
+
+    if os.environ.get("LOT_SELFTEST"):
+        root.after(400, lambda: pick("zh"))  # 自检模式自动选中文
+
+    root.mainloop()
+    return result.get() if not result.empty() else "zh"
+
+
+# ---------------------------------------------------------------------------
 # 圆角组件
 # ---------------------------------------------------------------------------
 class RoundButton(tk.Canvas):
-    """纯色圆角按钮。"""
-
     def __init__(self, master, text, command, bg, fg, bold=False,
                  width=90, height=30, radius=9):
         super().__init__(master, bg=master["bg"], highlightthickness=0, bd=0,
@@ -82,6 +122,10 @@ class RoundButton(tk.Canvas):
         self.create_text(self._bw / 2, self._bh / 2, text=self._text, fill=self._fg,
                          font=("Microsoft YaHei UI", 10, "bold" if self._bold else "normal"))
 
+    def set_text(self, text):
+        self._text = text
+        self._paint(self._bg)
+
     def set_enabled(self, enabled: bool) -> None:
         self._enabled = enabled
         self._paint(self._bg if enabled else "#252525")
@@ -89,8 +133,6 @@ class RoundButton(tk.Canvas):
 
 
 class RoundFrame(tk.Canvas):
-    """圆角容器：画圆角深灰底，把子控件嵌进去（列表/日志框用）。"""
-
     def __init__(self, master, fill=SURFACE, radius=10, height=None):
         super().__init__(master, bg=master["bg"], highlightthickness=0, bd=0)
         self._fill, self._radius = fill, radius
@@ -118,8 +160,6 @@ class RoundFrame(tk.Canvas):
 
 
 class RoundEntry(tk.Canvas):
-    """圆角输入框。"""
-
     def __init__(self, master, textvariable=None, width=200, height=28,
                  radius=8, font=FONT_LABEL):
         super().__init__(master, bg=master["bg"], highlightthickness=0, bd=0,
@@ -142,8 +182,6 @@ class RoundEntry(tk.Canvas):
 
 
 class RoundProgress(tk.Canvas):
-    """自绘圆角进度条。"""
-
     def __init__(self, master, height=8, radius=4):
         super().__init__(master, bg=master["bg"], highlightthickness=0, bd=0, height=height)
         self._radius, self._value, self._max = radius, 0, 1
@@ -173,11 +211,11 @@ class RoundProgress(tk.Canvas):
 # 后台转换线程
 # ---------------------------------------------------------------------------
 class ConvertWorker(threading.Thread):
-    def __init__(self, files, pack, overwrite, timeout, out_q):
+    def __init__(self, files, pack, overwrite, timeout, lang, out_q):
         super().__init__(daemon=True)
         self.files, self.pack = files, pack
         self.overwrite, self.timeout = overwrite, timeout
-        self.out_q = out_q
+        self.lang, self.out_q = lang, out_q
 
     def run(self):
         converter = self.pack.converter(overwrite=self.overwrite, timeout=self.timeout)
@@ -188,18 +226,18 @@ class ConvertWorker(threading.Thread):
             target_ext = self.pack.target_ext_for(src)
             if target_ext is None:
                 skipped += 1
-                self.out_q.put(("log", f"跳过  {src.name}：不支持的格式"))
+                self.out_q.put(("log", tr(self.lang, "log_skip", name=src.name)))
                 continue
             try:
                 dst = converter.convert(src, target_ext)
                 ok += 1
-                self.out_q.put(("log", f"成功  {src.name}  ->  {dst.name}"))
+                self.out_q.put(("log", tr(self.lang, "log_ok", name=src.name, dst=dst.name)))
             except ConvertError as exc:
                 failed += 1
-                self.out_q.put(("log", f"失败  {src.name}：{exc}"))
+                self.out_q.put(("log", tr(self.lang, "log_fail", name=src.name, err=exc)))
             except Exception as exc:
                 failed += 1
-                self.out_q.put(("log", f"失败  {src.name}：意外错误 {exc}"))
+                self.out_q.put(("log", tr(self.lang, "log_fail", name=src.name, err=exc)))
         self.out_q.put(("done", ok, failed, skipped))
 
 
@@ -207,51 +245,88 @@ class ConvertWorker(threading.Thread):
 # 设置对话框
 # ---------------------------------------------------------------------------
 class SettingsDialog(tk.Toplevel):
-    def __init__(self, master):
+    def __init__(self, master, lang, on_lang_changed):
         super().__init__(master)
-        self.title("设置")
+        self.lang = lang
+        self.on_lang_changed = on_lang_changed
+        self.title(tr(lang, "settings_title"))
         self.configure(bg=BG)
         self.resizable(False, False)
         self.transient(master)
         self.grab_set()
 
-        tk.Label(self, text="LibreOffice 路径（留空自动探测）", bg=BG, fg=FG_MUTED,
-                 font=FONT_LABEL).grid(row=0, column=0, columnspan=3, sticky="w",
+        # 语言（即时生效）
+        tk.Label(self, text=tr(lang, "set_lang_label"), bg=BG, fg=FG_MUTED,
+                 font=FONT_LABEL).grid(row=0, column=0, sticky="w", padx=16, pady=(14, 4))
+        lang_row = tk.Frame(self, bg=BG)
+        lang_row.grid(row=1, column=0, columnspan=3, sticky="w", padx=16)
+        self.zh_btn = RoundButton(lang_row, "中文", lambda: self._pick("zh"), GLASS_BTN, FG,
+                                  width=76, height=28, radius=8)
+        self.zh_btn.pack(side="left")
+        self.en_btn = RoundButton(lang_row, "English", lambda: self._pick("en"), GLASS_BTN, FG,
+                                  width=76, height=28, radius=8)
+        self.en_btn.pack(side="left", padx=(8, 0))
+        self._highlight_lang()
+
+        tk.Label(self, text=tr(lang, "set_path_label"), bg=BG, fg=FG_MUTED,
+                 font=FONT_LABEL).grid(row=2, column=0, columnspan=3, sticky="w",
                                        padx=16, pady=(14, 6))
         self.path_var = tk.StringVar(value=cfg.get("sofficePath", ""))
         path_entry = RoundEntry(self, textvariable=self.path_var, width=250)
-        path_entry.grid(row=1, column=0, columnspan=2, sticky="ew", padx=(16, 0))
-        browse = RoundButton(self, "浏览…", self._browse, GLASS_BTN, FG, width=64, height=28)
-        browse.grid(row=1, column=2, padx=(8, 16))
+        path_entry.grid(row=3, column=0, columnspan=2, sticky="ew", padx=(16, 0))
+        browse = RoundButton(self, tr(lang, "set_browse"), self._browse, GLASS_BTN, FG,
+                             width=64, height=28)
+        browse.grid(row=3, column=2, padx=(8, 16))
         self.columnconfigure(0, weight=1)
 
         self.overwrite_var = tk.BooleanVar(value=bool(cfg.get("overwrite", True)))
-        tk.Checkbutton(self, text="转换时覆盖已存在的同名目标文件",
+        tk.Checkbutton(self, text=tr(lang, "set_overwrite"),
                        variable=self.overwrite_var, indicatoron=False,
                        bg=BG, fg=FG, selectcolor=SURFACE, activebackground=BG,
                        activeforeground=FG, font=FONT_LABEL, bd=0, highlightthickness=0
-                       ).grid(row=2, column=0, columnspan=3, sticky="w", padx=16, pady=(12, 4))
+                       ).grid(row=4, column=0, columnspan=3, sticky="w", padx=16, pady=(12, 4))
 
-        row3 = tk.Frame(self, bg=BG)
-        row3.grid(row=3, column=0, columnspan=3, sticky="w", padx=16)
-        tk.Label(row3, text="转换超时", bg=BG, fg=FG, font=FONT_LABEL).pack(side="left")
+        row5 = tk.Frame(self, bg=BG)
+        row5.grid(row=5, column=0, columnspan=3, sticky="w", padx=16)
+        tk.Label(row5, text=tr(lang, "set_timeout"), bg=BG, fg=FG, font=FONT_LABEL).pack(side="left")
         self.timeout_var = tk.IntVar(value=int(cfg.get("timeoutSeconds", 120)))
-        RoundEntry(row3, textvariable=self.timeout_var, width=70, height=26
+        RoundEntry(row5, textvariable=self.timeout_var, width=70, height=26
                    ).pack(side="left", padx=(8, 0))
-        tk.Label(row3, text="秒", bg=BG, fg=FG_MUTED, font=FONT_LABEL).pack(side="left", padx=(6, 0))
+        tk.Label(row5, text=tr(lang, "set_seconds"), bg=BG, fg=FG_MUTED, font=FONT_LABEL
+                 ).pack(side="left", padx=(6, 0))
 
         btns = tk.Frame(self, bg=BG)
-        btns.grid(row=4, column=0, columnspan=3, pady=(16, 14))
-        RoundButton(btns, "保存", self._save, GLASS_BTN, FG, bold=True,
+        btns.grid(row=6, column=0, columnspan=3, pady=(16, 14))
+        RoundButton(btns, tr(lang, "set_save"), self._save, GLASS_BTN, FG, bold=True,
                     width=84, height=30).pack(side="left", padx=6)
-        RoundButton(btns, "取消", self.destroy, GLASS_BTN, FG,
+        RoundButton(btns, tr(lang, "set_cancel"), self.destroy, GLASS_BTN, FG,
                     width=84, height=30).pack(side="left", padx=6)
 
         self.bind("<Escape>", lambda e: self.destroy())
 
+    def _pick(self, lang):
+        self.lang = lang
+        self.on_lang_changed(lang)
+        self._highlight_lang()
+        self.title(tr(lang, "settings_title"))
+
+    def _highlight_lang(self):
+        cur = self.lang
+        self.zh_btn.set_text("中文")
+        self.en_btn.set_text("English")
+        # 当前语言按钮提亮
+        if cur == "zh":
+            self.zh_btn._bg = SURFACE_LIGHT
+            self.en_btn._bg = GLASS_BTN
+        else:
+            self.en_btn._bg = SURFACE_LIGHT
+            self.zh_btn._bg = GLASS_BTN
+        self.zh_btn._paint(self.zh_btn._bg)
+        self.en_btn._paint(self.en_btn._bg)
+
     def _browse(self):
-        path = filedialog.askopenfilename(title="选择 soffice.exe",
-                                          filetypes=[("程序", "*.exe"), ("所有文件", "*.*")],
+        path = filedialog.askopenfilename(title="soffice.exe",
+                                          filetypes=[("Program", "*.exe"), ("All files", "*.*")],
                                           parent=self)
         if path:
             self.path_var.set(path)
@@ -264,6 +339,7 @@ class SettingsDialog(tk.Toplevel):
         except (tk.TclError, ValueError):
             timeout = 120
         cfg.set("timeoutSeconds", timeout)
+        cfg.set("lang", self.lang)
         cfg.save()
         self.destroy()
 
@@ -272,12 +348,14 @@ class SettingsDialog(tk.Toplevel):
 # 主窗口
 # ---------------------------------------------------------------------------
 class MainWindow(tk.Tk):
-    def __init__(self, packs: list[FeaturePack]) -> None:
+    def __init__(self, packs: list[FeaturePack], lang: str = "zh") -> None:
         super().__init__()
         self.packs = packs
+        self.lang = lang if lang in ("zh", "en") else "zh"
         self.files: list[str] = []
         self.worker: ConvertWorker | None = None
         self.out_q: queue.Queue | None = None
+        self._i18n: list = []  # (widget, key, is_button)
 
         self.title("LibreOfficeTransfer")
         self.configure(bg=BG)
@@ -296,7 +374,6 @@ class MainWindow(tk.Tk):
         self.after(300, self._enable_glass)
 
         if os.environ.get("LOT_SELFTEST"):
-            # 自检模式：窗口正常显示 1.5 秒后自动退出，用于打包验证
             self.after(1500, self.destroy)
 
     @staticmethod
@@ -306,20 +383,27 @@ class MainWindow(tk.Tk):
 
     # ---- 界面 ----
     def _build(self):
-        tk.Label(self, text="LibreOfficeTransfer", font=FONT_TITLE, bg=BG, fg=FG
-                 ).pack(anchor="w", padx=16, pady=(12, 2))
-        tk.Label(self, text="把 LibreOffice 文档转成 Office 格式，输出到原文件所在目录",
-                 font=FONT_LABEL, bg=BG, fg=FG_MUTED).pack(anchor="w", padx=16, pady=(0, 8))
+        lang = self.lang
+        self._reg(tk.Label(self, text="LibreOfficeTransfer", font=FONT_TITLE, bg=BG, fg=FG),
+                  None).pack(anchor="w", padx=16, pady=(12, 2))
+        self._reg(tk.Label(self, text=tr(lang, "subtitle"), font=FONT_LABEL, bg=BG, fg=FG_MUTED),
+                  "subtitle").pack(anchor="w", padx=16, pady=(0, 8))
 
         row = tk.Frame(self, bg=BG)
         row.pack(fill="x", padx=16)
-        self.pick_btn = RoundButton(row, "选择文件…", self._choose, GLASS_BTN, FG, width=96)
+        self.pick_btn = self._reg(RoundButton(row, tr(lang, "pick"), self._choose, GLASS_BTN, FG, width=96),
+                                  "pick", button=True)
         self.pick_btn.pack(side="left")
-        self.clear_btn = RoundButton(row, "清空列表", self._clear, GLASS_BTN, FG, width=84)
+        self.clear_btn = self._reg(RoundButton(row, tr(lang, "clear"), self._clear, GLASS_BTN, FG, width=84),
+                                   "clear", button=True)
         self.clear_btn.pack(side="left", padx=(8, 0))
-        self.clear_log_btn = RoundButton(row, "清日志", self._clear_log, GLASS_BTN, FG, width=72)
+        self.clear_log_btn = self._reg(RoundButton(row, tr(lang, "clear_log"), self._clear_log,
+                                                   GLASS_BTN, FG, width=72),
+                                       "clear_log", button=True)
         self.clear_log_btn.pack(side="right", padx=(0, 8))
-        self.settings_btn = RoundButton(row, "设置…", self._open_settings, GLASS_BTN, FG, width=76)
+        self.settings_btn = self._reg(RoundButton(row, tr(lang, "settings"), self._open_settings,
+                                                  GLASS_BTN, FG, width=76),
+                                      "settings", button=True)
         self.settings_btn.pack(side="right")
 
         # 文件列表（圆角框 + 右侧深色细滚动条）
@@ -355,11 +439,13 @@ class MainWindow(tk.Tk):
 
         bottom = tk.Frame(self, bg=BG)
         bottom.pack(fill="x", padx=16, pady=(4, 6))
-        desc = "、".join(f"{s}→{d}" for p in self.packs for s, d in p.formatMap.items())
-        tk.Label(bottom, text=f"{desc}  ·  输出到原目录", font=FONT_LABEL, bg=BG, fg=FG_MUTED
-                 ).pack(side="left")
-        self.convert_btn = RoundButton(bottom, "开始转换", self._start, GLASS_BTN, FG,
-                                       bold=True, width=112, height=34, radius=10)
+        self._desc = "、".join(f"{s}→{d}" for p in self.packs for s, d in p.formatMap.items())
+        self.fmt_label = self._reg(tk.Label(bottom, text=tr(lang, "fmt_hint", desc=self._desc),
+                                            font=FONT_LABEL, bg=BG, fg=FG_MUTED), "fmt_hint")
+        self.fmt_label.pack(side="left")
+        self.convert_btn = self._reg(RoundButton(bottom, tr(lang, "convert"), self._start,
+                                                 GLASS_BTN, FG, bold=True, width=112, height=34, radius=10),
+                                     "convert", button=True)
         self.convert_btn.pack(side="right")
 
         self.progress = RoundProgress(self, height=8, radius=4)
@@ -368,18 +454,38 @@ class MainWindow(tk.Tk):
         self.status = tk.Label(self, text="", font=FONT_LABEL, bg=BG, fg=FG_MUTED, anchor="w")
         self.status.pack(fill="x", padx=16, pady=(0, 10))
 
+    def _reg(self, widget, key, button=False):
+        """登记需要随语言切换刷新的控件。"""
+        if key:
+            self._i18n.append((widget, key, button))
+        return widget
+
+    # ---- 语言切换（即时生效） ----
+    def _apply_language(self):
+        for widget, key, button in self._i18n:
+            text = tr(self.lang, key, desc=self._desc) if key == "fmt_hint" else tr(self.lang, key)
+            if button:
+                widget.set_text(text)
+            else:
+                widget.configure(text=text)
+        self._update_status()
+
+    def _set_lang(self, lang: str) -> None:
+        self.lang = lang if lang in ("zh", "en") else self.lang
+        self._apply_language()
+
     # ---- 毛玻璃 ----
     def _enable_glass(self):
         try:
             ok = enable_glass(int(self.winfo_id()))
             if ok:
-                self._log("毛玻璃已应用")
+                self._log(tr(self.lang, "log_glass_ok"))
             else:
-                self._log("毛玻璃未生效：Acrylic 调用失败")
+                self._log(tr(self.lang, "log_glass_fail"))
                 if not system_transparency_enabled():
-                    self._log("提示：系统「透明效果」可能已关闭（设置 → 个性化 → 颜色）")
+                    self._log(tr(self.lang, "glass_hint"))
         except Exception as exc:
-            self._log(f"毛玻璃调用异常：{exc}")
+            self._log(tr(self.lang, "log_glass_exc", e=exc))
 
     def _log(self, msg: str) -> None:
         self.log.configure(state="normal")
@@ -390,8 +496,8 @@ class MainWindow(tk.Tk):
     # ---- 文件 ----
     def _choose(self):
         paths = filedialog.askopenfilenames(
-            title="选择要转换的 LibreOffice 文档",
-            filetypes=[("LibreOffice 文档", "*.odt *.ods *.odp"), ("所有文件", "*.*")],
+            title="LibreOfficeTransfer",
+            filetypes=[("LibreOffice", "*.odt *.ods *.odp"), ("All files", "*.*")],
         )
         for p in paths:
             if p not in self.files:
@@ -410,42 +516,40 @@ class MainWindow(tk.Tk):
 
     # ---- 转换 ----
     def _start(self):
+        lang = self.lang
         if self.worker is not None and self.worker.is_alive():
             return
         if not self.files:
-            messagebox.showinfo("提示", "请先选择要转换的文件。", parent=self)
+            messagebox.showinfo(tr(lang, "msg_no_files_title"), tr(lang, "msg_no_files"), parent=self)
             return
         soffice = find_soffice(cfg.get("sofficePath", ""))
         if not soffice:
-            messagebox.showwarning(
-                "找不到 LibreOffice",
-                "本机没有检测到 LibreOffice，无法执行转换。\n\n"
-                "1. 到 https://www.libreoffice.org/download 安装\n"
-                "2. 装好后重开程序；或点「设置」手动指定 soffice.exe 路径",
-                parent=self,
-            )
+            messagebox.showwarning(tr(lang, "msg_no_soffice_title"), tr(lang, "msg_no_soffice"),
+                                   parent=self)
             return
         pack = self.packs[0] if self.packs else None
         if pack is None:
-            messagebox.showerror("错误", "没有加载到任何转换插件（features/）。", parent=self)
+            messagebox.showerror(tr(lang, "msg_no_pack_title"), tr(lang, "msg_no_pack"), parent=self)
             return
 
         self._set_buttons_enabled(False)
         self.progress.set_max(len(self.files))
         self.progress.set_value(0)
-        self._log(f"开始转换 {len(self.files)} 个文件，LibreOffice: {soffice}")
+        self._log(tr(lang, "log_start", n=len(self.files), path=soffice))
 
         self.out_q = queue.Queue()
         self.worker = ConvertWorker(
             list(self.files), pack,
             overwrite=bool(cfg.get("overwrite", True)),
             timeout=int(cfg.get("timeoutSeconds", 120)),
+            lang=lang,
             out_q=self.out_q,
         )
         self.worker.start()
         self.after(100, self._poll)
 
     def _poll(self):
+        lang = self.lang
         if self.out_q is None:
             return
         try:
@@ -460,11 +564,13 @@ class MainWindow(tk.Tk):
                     self.status.configure(text=f"[{i}/{total}] {name}")
                 elif kind == "done":
                     _, ok, failed, skipped = item
-                    self._log(f"全部完成：成功 {ok} 个，失败 {failed} 个，跳过 {skipped} 个。")
-                    self.status.configure(text=f"完成：成功 {ok} / 失败 {failed} / 跳过 {skipped}")
+                    self._log(tr(lang, "log_done", ok=ok, failed=failed, skipped=skipped))
+                    self.status.configure(text=tr(lang, "status_done", ok=ok, failed=failed,
+                                                  skipped=skipped))
                     self._set_buttons_enabled(True)
                     if failed:
-                        messagebox.showwarning("转换完成", f"成功 {ok} 个，失败 {failed} 个。详见日志。",
+                        messagebox.showwarning(tr(lang, "msg_done_title"),
+                                               tr(lang, "msg_done_body", ok=ok, failed=failed),
                                                parent=self)
                     return
         except queue.Empty:
@@ -477,13 +583,13 @@ class MainWindow(tk.Tk):
             b.set_enabled(enabled)
 
     def _open_settings(self):
-        SettingsDialog(self)
+        SettingsDialog(self, self.lang, self._set_lang)
         self._update_status()
-        self._log("设置已保存。")
+        self._log(tr(self.lang, "log_settings_saved"))
 
     def _update_status(self):
         soffice = find_soffice(cfg.get("sofficePath", ""))
         if soffice:
-            self.status.configure(text=f"LibreOffice 已就绪：{soffice}")
+            self.status.configure(text=tr(self.lang, "status_ready", path=soffice))
         else:
-            self.status.configure(text="未检测到 LibreOffice，请安装或到「设置」里指定路径")
+            self.status.configure(text=tr(self.lang, "status_no_soffice"))

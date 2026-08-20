@@ -15,8 +15,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 
 def main() -> int:
+    from app.config.cfg import cfg
     from app.models.pack import PackRegistry
-    from app.view.tk_gui import MainWindow
+    from app.view.tk_gui import MainWindow, choose_language
 
     registry = PackRegistry(PROJECT_ROOT / "features")
     packs = registry.discover()
@@ -25,11 +26,18 @@ def main() -> int:
         from tkinter import messagebox
         root = tk.Tk()
         root.withdraw()
-        messagebox.showerror("错误", "features/ 下没有加载到任何转换插件，程序无法工作。", parent=root)
+        messagebox.showerror("Error", "No conversion plugins loaded (features/).", parent=root)
         root.destroy()
         return 1
 
-    window = MainWindow(packs)
+    # 首次启动询问语言，之后记住（设置里可切换）
+    lang = cfg.get("lang", "")
+    if lang not in ("zh", "en"):
+        lang = choose_language()
+        cfg.set("lang", lang)
+        cfg.save()
+
+    window = MainWindow(packs, lang=lang)
     window.mainloop()
     return 0
 

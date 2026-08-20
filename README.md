@@ -8,6 +8,7 @@
 
 - 普通窗口（原生标题栏）+ 纯黑主题、全圆角控件、界面零彩色
 - **Acrylic 毛玻璃**效果：`SetWindowCompositionAttribute`（multi_timer 同款方案，已在 Win11 验证），窗口显示后自动应用，失败不影响使用
+- **中英文双语**：首次启动选择语言并记住，设置里可随时切换（即时生效）
 - 程序图标：`app/assets/LibreOfficeTransfer.ico`（用 `make_icon.py` 可重新生成）
 
 ## 依赖
@@ -52,8 +53,8 @@ pip install -r requirements.txt
 ## 以后想打包成 exe（可选）
 
 ```bat
-.venv\Scripts\pip install pyinstaller
-.venv\Scripts\pyinstaller -F -w -n LibreOfficeTransfer --collect-submodules features --add-data "features;features" --version-file version_info.txt --icon app\assets\LibreOfficeTransfer.ico main.py
+.venv\Scripts\python.exe -m pip install pyinstaller
+.venv\Scripts\python.exe -m PyInstaller -F -w -n LibreOfficeTransfer --collect-submodules features --add-data "features;features" --add-data "app/assets;app/assets" --version-file version_info.txt --icon app\assets\LibreOfficeTransfer.ico main.py
 ```
 
 生成的可执行文件在 `dist/` 下，可以拷到任何装了 LibreOffice 的电脑上用。
