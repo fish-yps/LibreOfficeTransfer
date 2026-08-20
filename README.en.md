@@ -62,3 +62,7 @@ The executable lands in `dist/` and runs on any machine that has LibreOffice ins
 ## Credits
 
 The layered + feature-plugin (`features/` packs) architecture is inspired by **Ghost Downloader**.
+
+## Author's words
+
+This is my second open-source project, also built with AI helping me debug programs and fix bugs. As I said in my first project, I'm just a Chinese middle-school student, so please don't hold high expectations. If you expect me to fix these bugs in time, I'm afraid I probably have no time to fix them. Excuse me!!! 🙏

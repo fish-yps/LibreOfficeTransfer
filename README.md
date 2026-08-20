@@ -64,3 +64,9 @@ pip install -r requirements.txt
 ## 致谢
 
 本项目的分层 + 功能插件（`features/` packs）架构，灵感来自 **Ghost Downloader** 的设计。
+
+## 作者的话
+
+这是我的第二个开源项目，同样是用 AI 帮我调试程序和修 bug 做出来的。就像我在第一个项目里说过的，我只是一个中国初中生，所以请不要抱太高期待。如果你指望我及时修 bug，恐怕我真的没有时间。不好意思啦！！！🙏
+
+> Author's words: This is my second open-source project, also built with AI helping me debug programs and fix bugs. As I said in my first project, I'm just a Chinese middle-school student, so please don't hold high expectations. If you expect me to fix these bugs in time, I'm afraid I probably have no time to fix them. Excuse me!!! 🙏
