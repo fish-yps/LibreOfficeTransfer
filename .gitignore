@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 构建产物（如果以后用 PyInstaller 打包）
+build/
+dist/
+*.spec
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+
+# 系统
+Thumbs.db
+Desktop.ini
+
+# 打包产物 exe（需要时走 GitHub Release 发布）
+LibreOfficeTransfer.exe

@@ -1,0 +1,4 @@
+# LibreOfficeTransfer 运行时无第三方依赖（GUI 用 Python 标准库 tkinter）
+# 开发/打包工具（按需安装）：
+#   pillow          —— 重新生成图标（python make_icon.py）
+#   pyinstaller     —— 打包 exe

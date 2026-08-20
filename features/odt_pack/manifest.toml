@@ -1,0 +1,9 @@
+# 插件包元信息（仿 Ghost Downloader 的 manifest.toml 风格）
+[pack]
+entry = "pack.py"          # 入口模块文件名
+class = "OdtPack"          # 入口模块里要实例化的类名
+dependencies = []          # 依赖的其他 pack（当前没有）
+version = "1.0.0"
+appMinVersion = "1.0.0"
+name = "LibreOffice 文档转换"
+description = "把 LibreOffice 文档（odt/ods/odp）批量转换为 Office 格式（docx/xlsx/pptx），输出到原文件所在目录"
