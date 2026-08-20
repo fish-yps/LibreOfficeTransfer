@@ -6,32 +6,9 @@
 
 ## 界面
 
-- 普通窗口（原生标题栏）+ 纯色深色主题（深蓝黑底 + 青色强调），圆角按钮
+- 普通窗口（原生标题栏）+ 纯黑主题、全圆角控件、界面零彩色
 - **Acrylic 毛玻璃**效果：`SetWindowCompositionAttribute`（multi_timer 同款方案，已在 Win11 验证），窗口显示后自动应用，失败不影响使用
 - 程序图标：`app/assets/LibreOfficeTransfer.ico`（用 `make_icon.py` 可重新生成）
-
-## 项目结构（仿 Ghost Downloader 的插件式架构）
-
-```
-LibreOfficeTransfer/
-├── main.py                  # 入口：启动 GUI
-├── requirements.txt         # 运行时无第三方依赖（tkinter 为标准库）
-├── app/                     # 应用框架（不依赖具体格式）
-│   ├── config/cfg.py        #   全局配置（JSON 持久化到 %APPDATA%）
-│   ├── models/pack.py       #   插件基类 FeaturePack + PackRegistry 动态加载
-│   ├── platform/libreoffice.py  #   soffice 路径探测（注册表 + 常见位置）
-│   ├── platform/windows_effects.py  # Acrylic 毛玻璃效果（tkinter 版，multi_timer 同款）
-│   └── view/tk_gui.py       #   tkinter 主窗口
-└── features/                # 功能插件（每个格式族一个 pack）
-    └── odt_pack/            #   文档转换插件
-        ├── manifest.toml    #     插件元信息（入口/类名/版本）
-        ├── pack.py          #     OdtPack 类：声明转换矩阵
-        ├── converter.py     #     命令行转换核心
-        ├── config.py        #     出厂默认配置
-        └── error_catalog.py #     错误码目录
-```
-
-设计思路和 Ghost Downloader 一样：**框架不认识具体格式，功能以插件形式放进 `features/`**。以后想支持新格式，只要复制一个 pack 目录改一改，不需要动 `app/`。
 
 ## 依赖
 
@@ -80,3 +57,7 @@ pip install -r requirements.txt
 ```
 
 生成的可执行文件在 `dist/` 下，可以拷到任何装了 LibreOffice 的电脑上用。
+
+## 致谢
+
+本项目的分层 + 功能插件（`features/` packs）架构，灵感来自 **Ghost Downloader** 的设计。
