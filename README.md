@@ -1,5 +1,7 @@
 # LibreOfficeTransfer
 
+> [English](README.en.md) | 中文
+
 **Windows 桌面应用**（Python + tkinter 标准库，毛玻璃 Acrylic 界面），把 LibreOffice 文档（`.odt` / `.ods` / `.odp`）批量转换为 Office 格式（`.docx` / `.xlsx` / `.pptx`），**自动保存到原文件所在目录**，转换完直接就能发给别人。
 
 > 为什么需要它：LibreOffice 默认保存成 ODF 格式（.odt），而 WPS（尤其是旧版本）对 ODF 支持很差，打开就是乱码。解决办法很简单 —— 交付前转成 .docx。这个工具就是帮你一键完成这件事。
